@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>午夜腹肌挑战 - 成人消消乐</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --neon-pink: #ff007f;
+            --neon-purple: #9d00ff;
+            --fire-orange: #ff4d00;
+        }
+
+        body {
+            background-color: #000;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+        }
+
+        /* 背景容器，包含图片和热浪效果 */
+        #bg-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background-image: url('image_4d963a.jpg');
+            background-size: cover;
+            background-position: center 20%;
+            background-repeat: no-repeat;
+            transition: filter 0.5s ease;
+        }
+
+        /* 热浪扭曲动画 */
+        .heat-haze {
+            animation: haze 3s infinite alternate ease-in-out;
+        }
+
+        @keyframes haze {
+            0% { transform: scale(1) skew(0deg); filter: blur(0px); }
+            50% { transform: scale(1.02) skew(1deg); filter: blur(1px); }
+            100% { transform: scale(1.01) skew(-1deg); filter: blur(0.5px); }
+        }
+
+        /* 火焰画布层 */
+        #fire-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            mix-blend-mode: screen;
+        }
+
+        .neon-text {
+            text-shadow: 0 0 10px var(--neon-pink), 0 0 20px var(--neon-pink), 0 0 40px var(--fire-orange);
+            font-style: italic;
+            font-weight: 900;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 10px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 77, 0, 0.4);
+            backdrop-filter: blur(2px);
+            box-shadow: 0 0 40px rgba(255, 77, 0, 0.2);
+        }
+
+        .tile {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            user-select: none;
+            background: rgba(255, 255, 255, 0.1);
+            text-shadow: 0 2px 10px rgba(0,0,0,1);
+        }
+
+        .tile:active { transform: scale(0.8); }
+        .tile.selected { background: var(--neon-pink); box-shadow: 0 0 30px var(--neon-pink); transform: scale(1.2); z-index: 20; }
+        .tile.match { animation: match-pop 0.4s forwards; }
+
+        @keyframes match-pop {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.6); filter: brightness(2) drop-shadow(0 0 10px var(--fire-orange)); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .feedback-text {
+            position: fixed;
+            pointer-events: none;
+            animation: rise-fade 1s ease-out forwards;
+            color: #fff;
+            font-weight: 900;
+            z-index: 100;
+            text-shadow: 0 0 15px var(--fire-orange);
+            font-size: 1.8rem;
+            font-style: italic;
+        }
+
+        @keyframes rise-fade {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            30% { opacity: 1; }
+            100% { transform: translateY(-130px) scale(1.6); opacity: 0; }
+        }
+
+        .glass-panel {
+            background: rgba(20, 0, 0, 0.5);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 77, 0, 0.5);
+            border-radius: 20px;
+        }
+
+        .sound-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.6);
+            border: 1px solid var(--fire-orange);
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        ::-webkit-scrollbar { width: 0; }
+    </style>
+</head>
+<body class="py-10 px-4">
+
+    <!-- 动态背景层 -->
+    <div id="bg-container"></div>
+    <canvas id="fire-canvas"></canvas>
+
+    <button id="soundBtn" class="sound-toggle" onclick="toggleSound()">
+        <span id="soundIcon" style="font-size: 20px;">🔊</span>
+    </button>
+
+    <div class="text-center mb-6 z-10">
+        <h1 class="text-5xl neon-text uppercase tracking-tighter mb-1">Burning Desire</h1>
+        <p class="text-orange-400 text-[10px] font-bold tracking-[0.6em] uppercase">在欲火中感受他的律动</p>
+    </div>
+
+    <div class="flex gap-3 w-full max-w-md mb-6 z-10">
+        <div class="flex-1 glass-panel p-4 text-center">
+            <div class="text-[10px] text-orange-500 font-bold uppercase">升温值</div>
+            <div id="score" class="text-3xl font-black">0</div>
+        </div>
+        <div class="flex-1 glass-panel p-4 text-center">
+            <div class="text-[10px] text-pink-500 font-bold uppercase">律动频率</div>
+            <div id="combo" class="text-3xl font-black">x1</div>
+        </div>
+    </div>
+
+    <div id="game-board" class="grid-container w-full max-w-md z-10"></div>
+
+    <div class="mt-10 flex flex-col items-center gap-6 w-full max-w-md z-10">
+        <button onclick="resetGame()" class="w-full bg-gradient-to-r from-orange-600 via-pink-600 to-purple-800 text-white py-5 rounded-2xl font-black uppercase tracking-[0.3em] shadow-[0_0_40px_rgba(255,77,0,0.4)] hover:scale-105 active:scale-95 transition-all text-xl">
+            让火烧得更旺...
+        </button>
+        <p class="text-white/80 text-sm font-bold italic">汗水在蒸发，他在为你喘息...</p>
+    </div>
+
+    <div class="h-40"></div>
+
+    <script>
+        const apiKey = "";
+        const BOARD_SIZE = 8;
+        const ICONS = ['🩲', '👙', '🍆', '🍑', '🎈', '🫦', '⛓️'];
+        const boardElement = document.getElementById('game-board');
+        const scoreElement = document.getElementById('score');
+        const comboElement = document.getElementById('combo');
+        const bgContainer = document.getElementById('bg-container');
+        
+        let board = [];
+        let score = 0;
+        let combo = 1;
+        let selectedTile = null;
+        let isAnimating = false;
+        let soundEnabled = true;
+
+        // 火焰粒子逻辑
+        const canvas = document.getElementById('fire-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + Math.random() * 100;
+                this.size = Math.random() * 3 + 1;
+                this.speedY = Math.random() * 2 + 1;
+                this.speedX = (Math.random() - 0.5) * 1;
+                this.opacity = Math.random() * 0.5 + 0.5;
+                this.life = 0;
+                this.maxLife = Math.random() * 100 + 50;
+                this.color = Math.random() > 0.5 ? '#ff4d00' : '#ff007f';
+            }
+            update() {
+                this.y -= this.speedY;
+                this.x += this.speedX;
+                this.life++;
+                if (this.life > this.maxLife || this.y < -20) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.globalAlpha = this.opacity * (1 - this.life / this.maxLife);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initFire() {
+            particles = [];
+            for (let i = 0; i < 60; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animateFire() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // 粒子密度随连击增加
+            const count = Math.min(60 + combo * 15, 200);
+            while(particles.length < count) particles.push(new Particle());
+            
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateFire);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        function pcmToWav(pcmData, sampleRate) {
+            const buffer = new ArrayBuffer(44 + pcmData.length);
+            const view = new DataView(buffer);
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
+            };
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + pcmData.length, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, pcmData.length, true);
+            const pcmUint8 = new Uint8Array(pcmData);
+            for (let i = 0; i < pcmData.length; i++) view.setUint8(44 + i, pcmUint8[i]);
+            return buffer;
+        }
+
+        async function playMoan(text) {
+            if (!soundEnabled) return;
+            const prompt = `Say in a soft, breathy, whispery, and deeply sensual tone: ${text}`;
+            const voice = ["Kore", "Leda", "Aoede", "Callirrhoe"][Math.floor(Math.random() * 4)];
+
+            try {
+                let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+                        }
+                    })
+                });
+                const result = await response.json();
+                const audioData = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                const mimeType = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType;
+                
+                if (audioData) {
+                    const sampleRate = parseInt(mimeType.split('rate=')[1]) || 24000;
+                    const binaryString = atob(audioData);
+                    const bytes = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+                    const wavBuffer = pcmToWav(bytes, sampleRate);
+                    new Audio(URL.createObjectURL(new Blob([wavBuffer], { type: 'audio/wav' }))).play();
+                }
+            } catch (e) {}
+        }
+
+        function initGame() {
+            score = 0; scoreElement.textContent = '0';
+            combo = 1; updateCombo();
+            board = []; boardElement.innerHTML = '';
+            bgContainer.classList.remove('heat-haze');
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                board[r] = [];
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    let randomIcon;
+                    do {
+                        randomIcon = ICONS[Math.floor(Math.random() * ICONS.length)];
+                    } while (
+                        (r >= 2 && board[r-1][c] === randomIcon && board[r-2][c] === randomIcon) ||
+                        (c >= 2 && board[r][c-1] === randomIcon && board[r][c-2] === randomIcon)
+                    );
+                    board[r][c] = randomIcon;
+                    createTileElement(r, c, randomIcon);
+                }
+            }
+        }
+
+        function createTileElement(r, c, icon) {
+            const tile = document.createElement('div');
+            tile.className = 'tile';
+            tile.dataset.row = r; tile.dataset.col = c;
+            tile.textContent = icon;
+            tile.addEventListener('click', (e) => { e.preventDefault(); handleTileClick(r, c, tile); });
+            boardElement.appendChild(tile);
+        }
+
+        function getTileElement(r, c) { return boardElement.querySelector(`[data-row="${r}"][data-col="${c}"]`); }
+
+        async function handleTileClick(r, c, element) {
+            if (isAnimating) return;
+            if (!selectedTile) {
+                selectedTile = { r, c, element };
+                element.classList.add('selected');
+            } else {
+                const prev = selectedTile;
+                const isAdjacent = Math.abs(prev.r - r) + Math.abs(prev.c - c) === 1;
+                if (isAdjacent) {
+                    isAnimating = true;
+                    prev.element.classList.remove('selected');
+                    await swapTiles(prev.r, prev.c, r, c);
+                    const matches = findMatches();
+                    if (matches.length > 0) {
+                        combo = 1;
+                        await processMatches();
+                    } else {
+                        await swapTiles(prev.r, prev.c, r, c);
+                    }
+                    selectedTile = null;
+                    isAnimating = false;
+                } else {
+                    prev.element.classList.remove('selected');
+                    selectedTile = { r, c, element };
+                    element.classList.add('selected');
+                }
+            }
+        }
+
+        async function swapTiles(r1, c1, r2, c2) {
+            const temp = board[r1][c1];
+            board[r1][c1] = board[r2][c2];
+            board[r2][c2] = temp;
+            const el1 = getTileElement(r1, c1);
+            const el2 = getTileElement(r2, c2);
+            el1.textContent = board[r1][c1];
+            el2.textContent = board[r2][c2];
+            return new Promise(resolve => setTimeout(resolve, 200));
+        }
+
+        function findMatches() {
+            let matchedCoords = new Set();
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE - 2; c++) {
+                    if (board[r][c] && board[r][c] === board[r][c+1] && board[r][c] === board[r][c+2]) {
+                        matchedCoords.add(`${r},${c}`); matchedCoords.add(`${r},${c+1}`); matchedCoords.add(`${r},${c+2}`);
+                    }
+                }
+            }
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                for (let r = 0; r < BOARD_SIZE - 2; r++) {
+                    if (board[r][c] && board[r][c] === board[r+1][c] && board[r][c] === board[r+2][c]) {
+                        matchedCoords.add(`${r},${c}`); matchedCoords.add(`${r+1},${c}`); matchedCoords.add(`${r+2},${c}`);
+                    }
+                }
+            }
+            return Array.from(matchedCoords).map(s => s.split(',').map(Number));
+        }
+
+        async function processMatches() {
+            const matches = findMatches();
+            if (matches.length === 0) { 
+                combo = 1; 
+                updateCombo(); 
+                bgContainer.classList.remove('heat-haze');
+                return; 
+            }
+            
+            bgContainer.classList.add('heat-haze');
+            const gain = matches.length * 10 * combo;
+            score += gain; scoreElement.textContent = score;
+            const msgs = ["啊~", "好烫...", "用力!", "唔~哈", "再快点!", "快烧起来了..."];
+            const msg = msgs[Math.floor(Math.random()*msgs.length)];
+            const [firstR, firstC] = matches[0];
+            showFloatingText(`${msg} +${gain}`, firstR, firstC);
+            
+            playMoan(msg);
+
+            matches.forEach(([r, c]) => {
+                const el = getTileElement(r, c);
+                el.classList.add('match');
+                board[r][c] = null;
+            });
+            await new Promise(resolve => setTimeout(resolve, 300));
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                let emptySpot = BOARD_SIZE - 1;
+                for (let r = BOARD_SIZE - 1; r >= 0; r--) {
+                    if (board[r][c] !== null) {
+                        board[emptySpot][c] = board[r][c];
+                        if (emptySpot !== r) board[r][c] = null;
+                        emptySpot--;
+                    }
+                }
+                for (let r = emptySpot; r >= 0; r--) board[r][c] = ICONS[Math.floor(Math.random() * ICONS.length)];
+            }
+            renderBoard();
+            combo++; updateCombo();
+            await new Promise(resolve => setTimeout(resolve, 250));
+            await processMatches();
+        }
+
+        function renderBoard() {
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const el = getTileElement(r, c);
+                    el.textContent = board[r][c];
+                    el.classList.remove('match', 'selected');
+                }
+            }
+        }
+
+        function updateCombo() {
+            comboElement.textContent = `x${combo}`;
+            comboElement.style.color = combo > 1 ? '#ff4d00' : 'white';
+            comboElement.style.textShadow = combo > 1 ? '0 0 10px #ff4d00' : 'none';
+        }
+
+        function showFloatingText(text, r, c) {
+            const el = getTileElement(r, c);
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const msg = document.createElement('div');
+            msg.className = 'feedback-text';
+            msg.textContent = text;
+            msg.style.left = `${rect.left + rect.width/2}px`;
+            msg.style.top = `${rect.top}px`;
+            document.body.appendChild(msg);
+            setTimeout(() => msg.remove(), 1000);
+        }
+
+        window.onload = () => {
+            initGame();
+            initFire();
+            animateFire();
+        };
+        function resetGame() { initGame(); }
+    </script>
+</body>
+</html>
